@@ -1,9 +1,10 @@
-use std::time::Duration;
+use std::{env, process::Command, time::Duration};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use clap::ValueEnum;
 use dbus::{
     Message,
+    arg::{RefArg, Variant},
     blocking::{BlockingSender, Connection},
 };
 
@@ -11,6 +12,7 @@ use dbus::{
 pub enum Source {
     Fcitx5,
     Fcitx5Rime,
+    Ibus,
 }
 
 /// Keep the numeric contract of fcitx5-remote for every source.
@@ -37,18 +39,29 @@ impl TryFrom<i32> for State {
 
 #[derive(Default)]
 pub struct Reader {
-    bus: Option<Connection>,
+    connection: Option<(Source, Connection)>,
 }
 
 impl Reader {
     pub fn read(&mut self, source: Source) -> Result<State> {
-        let bus = match &self.bus {
-            Some(bus) if bus.channel().is_connected() => bus,
-            _ => self
-                .bus
-                .insert(Connection::new_session().context("无法连接会话 D-Bus")?),
+        let bus = match &self.connection {
+            Some((current, bus)) if *current == source && bus.channel().is_connected() => bus,
+            _ => {
+                let bus = match source {
+                    Source::Fcitx5 | Source::Fcitx5Rime => {
+                        Connection::new_session().context("无法连接会话 D-Bus")?
+                    }
+                    Source::Ibus => {
+                        Connection::new_address(&ibus_address()?).context("无法连接 IBus 总线")?
+                    }
+                };
+                &self.connection.insert((source, bus)).1
+            }
         };
-        fcitx(bus, source == Source::Fcitx5Rime)
+        match source {
+            Source::Fcitx5 | Source::Fcitx5Rime => fcitx(bus, source == Source::Fcitx5Rime),
+            Source::Ibus => ibus(bus),
+        }
     }
 }
 
@@ -74,4 +87,53 @@ fn fcitx(bus: &Connection, check_rime: bool) -> Result<State> {
         return Ok(State::Inactive);
     }
     Ok(state)
+}
+
+// IBus has its own bus. Discover its address only when opening a connection.
+fn ibus_address() -> Result<String> {
+    if let Ok(address) = env::var("IBUS_ADDRESS")
+        && !address.is_empty()
+    {
+        return Ok(address);
+    }
+    let result = Command::new("ibus")
+        .arg("address")
+        .output()
+        .context("找不到 ibus 命令，请安装 IBus 或设置 IBUS_ADDRESS")?;
+    let address = String::from_utf8(result.stdout)?.trim().to_owned();
+    ensure!(
+        result.status.success() && !address.is_empty() && address != "(null)",
+        "IBus 未运行"
+    );
+    Ok(address)
+}
+
+fn ibus(bus: &Connection) -> Result<State> {
+    const IBUS: &str = "org.freedesktop.IBus";
+    let request = Message::new_method_call(
+        IBUS,
+        "/org/freedesktop/IBus",
+        "org.freedesktop.DBus.Properties",
+        "Get",
+    )
+    .map_err(anyhow::Error::msg)?
+    .append2(IBUS, "GlobalEngine");
+    let reply = query(bus, request).context("无法读取 IBus 全局引擎")?;
+    // Properties.Get wraps the variant containing the serialized IBusEngineDesc.
+    let Variant(Variant(engine)) = reply.read1::<Variant<Variant<Box<dyn RefArg>>>>()?;
+    let mut fields = engine.as_iter().context("无效的 IBus 引擎描述")?;
+    ensure!(
+        fields.next().and_then(RefArg::as_str) == Some("IBusEngineDesc"),
+        "未知的 IBus 描述类型"
+    );
+    // The attachments dictionary precedes the engine name.
+    let name = fields
+        .nth(1)
+        .and_then(RefArg::as_str)
+        .context("缺少 IBus 引擎名")?;
+    Ok(match name {
+        "" => State::Closed,
+        key if key.starts_with("xkb:") => State::Inactive,
+        _ => State::Active,
+    })
 }

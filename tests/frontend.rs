@@ -4,7 +4,11 @@ use std::{
     time::Duration,
 };
 
-use dbus::{Message, MessageType, blocking::Connection};
+use dbus::{
+    Message, MessageType,
+    arg::{PropMap, Variant},
+    blocking::Connection,
+};
 
 // Never register a mock service on the user's bus, even when testing on a desktop.
 struct PrivateBus {
@@ -52,6 +56,7 @@ impl PrivateBus {
     fn client(&self, source: &str) -> Child {
         Command::new(env!("CARGO_BIN_EXE_layer-edge"))
             .env("DBUS_SESSION_BUS_ADDRESS", &self.address)
+            .env("IBUS_ADDRESS", &self.address)
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("WAYLAND_SOCKET")
             .env_remove("XDG_RUNTIME_DIR")
@@ -135,6 +140,26 @@ fn rime_is_queried_only_when_selected_and_active() {
                 );
             }
         }
+        expect_status(cli, expected);
+    }
+}
+
+#[test]
+fn ibus_distinguishes_layouts_from_input_engines() {
+    let bus = PrivateBus::new("org.freedesktop.IBus");
+    for (name, expected) in [("xkb:us::eng", 1), ("libpinyin", 2), ("", 0)] {
+        let cli = bus.client("ibus");
+        let call = bus.call(
+            "/org/freedesktop/IBus",
+            "org.freedesktop.DBus.Properties",
+            "Get",
+        );
+        assert_eq!(
+            call.read2::<&str, &str>().unwrap(),
+            ("org.freedesktop.IBus", "GlobalEngine")
+        );
+        let desc = ("IBusEngineDesc", PropMap::new(), name, "long name");
+        bus.reply(call.method_return().append1(Variant(Variant(desc))));
         expect_status(cli, expected);
     }
 }
