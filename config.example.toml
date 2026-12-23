@@ -1,0 +1,13 @@
+# 复制到 ~/.config/layer-edge/config.toml，或通过 --config 指定路径。
+# 可选 fcitx5、fcitx5-rime 和 ibus。
+source = "fcitx5"
+
+# 高度按逻辑像素计，可用范围为 1 到 64。
+height = 3
+
+# 颜色支持 #RRGGBB 和 #RRGGBBAA。将末两位设为 00 即可隐藏。
+active = "#FF6B35"
+inactive = "#3288FF"
+
+# 状态查询间隔，可用范围为 16 到 60000 毫秒。
+interval_ms = 100

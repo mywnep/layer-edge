@@ -9,9 +9,12 @@ use config::Options;
 
 fn main() -> Result<()> {
     let options = Options::parse();
+    let path = options.path()?;
+    let text = config::read_text(&path)?;
+    let config = options.apply(config::parse_file(&path, &text)?);
     if options.status {
-        println!("{}", input::Reader::default().read(options.source)? as i32);
+        println!("{}", input::Reader::default().read(config.source)? as i32);
         return Ok(());
     }
-    overlay::run(options)
+    overlay::run(monitor::watch(options, path, text, config))
 }

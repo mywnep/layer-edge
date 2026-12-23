@@ -9,3 +9,4 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 dbus = "0.9"
 smithay-client-toolkit = { version = "0.20", default-features = false, features = ["calloop"] }
+toml_edit = "0.25"

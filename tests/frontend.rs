@@ -60,7 +60,7 @@ impl PrivateBus {
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("WAYLAND_SOCKET")
             .env_remove("XDG_RUNTIME_DIR")
-            .args(["--status", "--source", source])
+            .args(["--status", "--config", "/dev/null", "--source", source])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

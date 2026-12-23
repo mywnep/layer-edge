@@ -1,12 +1,13 @@
-use std::time::Duration;
-
 use anyhow::{Context, Result, bail, ensure};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, Region},
     delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_shm,
     output::{OutputHandler, OutputState},
     reexports::{
-        calloop::{EventLoop, channel::Event},
+        calloop::{
+            EventLoop,
+            channel::{Channel, Event},
+        },
         calloop_wayland_source::WaylandSource,
         client::{
             Connection, QueueHandle,
@@ -30,12 +31,9 @@ use smithay_client_toolkit::{
     shm::{Shm, ShmHandler, slot::SlotPool},
 };
 
-use crate::{
-    config::{Color, Options},
-    monitor,
-};
+use crate::{config::Color, monitor::Display};
 
-pub fn run(options: Options) -> Result<()> {
+pub fn run(states: Channel<Display>) -> Result<()> {
     let connection = Connection::connect_to_env().context("无法连接 Wayland 会话")?;
     let (globals, queue) = registry_queue_init(&connection)?;
     let qh = queue.handle();
@@ -49,7 +47,7 @@ pub fn run(options: Options) -> Result<()> {
         empty_input: Region::new(&compositor)?,
         compositor,
         shm,
-        height: options.height,
+        height: 0,
         strips: Vec::new(),
         color: Some(Color::CLEAR),
     };
@@ -58,11 +56,10 @@ pub fn run(options: Options) -> Result<()> {
     WaylandSource::new(connection, queue)
         .insert(events.handle())
         .map_err(|e| e.error)?;
-    let states = monitor::watch(options.source, Duration::from_millis(options.interval_ms));
     events
         .handle()
         .insert_source(states, move |event, _, app| match event {
-            Event::Msg(state) => app.set_color(&qh, options.color(state)),
+            Event::Msg(display) => app.update(&qh, display),
             Event::Closed => app.color = None,
         })
         .map_err(|e| e.error)?;
@@ -108,10 +105,10 @@ impl Strip {
         }
         let width = i32::try_from(width)?;
         let height = i32::try_from(height)?;
-        let stride = width.checked_mul(4).context("色条宽度超出范围")?;
-        ensure!(stride.checked_mul(height).is_some(), "色条尺寸超出范围");
+        let stride = width.checked_mul(4).context("指示线宽度超出范围")?;
+        ensure!(stride.checked_mul(height).is_some(), "指示线尺寸超出范围");
         let (buffer, pixels) = pool.create_buffer(width, height, stride, Format::Argb8888)?;
-        pixels.as_chunks_mut::<4>().0.fill(color.0);
+        pixels.as_chunks_mut::<4>().0.fill(color.pixel());
         let surface = self.layer.wl_surface();
         buffer.attach_to(surface)?;
         surface.damage(0, 0, width, height);
@@ -122,14 +119,26 @@ impl Strip {
 }
 
 impl Overlay {
-    fn set_color(&mut self, qh: &QueueHandle<Self>, color: Color) {
+    fn update(&mut self, qh: &QueueHandle<Self>, display: Display) {
+        let color = if display.color.0[3] == 0 {
+            Color::CLEAR
+        } else {
+            display.color
+        };
         let previous = self.color.replace(color);
+        let resized = self.height != display.height;
+        self.height = display.height;
         if color == Color::CLEAR {
             // Remove the surfaces completely while the indicator is hidden.
             self.strips.clear();
         } else if previous == Some(Color::CLEAR) {
             for output in self.outputs.outputs() {
                 self.add_strip(qh, output);
+            }
+        } else if resized {
+            for strip in &mut self.strips {
+                strip.layer.set_size(0, self.height);
+                strip.layer.commit();
             }
         }
     }
