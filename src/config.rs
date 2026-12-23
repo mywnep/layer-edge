@@ -17,6 +17,11 @@ pub struct Options {
     #[arg(long, value_name = "FILE")]
     pub config: Option<PathBuf>,
 
+    /// 打开设置窗口，编辑配置文件
+    #[cfg(feature = "settings")]
+    #[arg(long, conflicts_with_all = ["status", "height", "active", "inactive", "interval_ms", "source"])]
+    pub settings: bool,
+
     /// 线条高度，单位为逻辑像素（默认 3）
     #[arg(long, value_parser = clap::value_parser!(u32).range(1..=64))]
     height: Option<u32>,
@@ -190,6 +195,57 @@ pub fn parse_file(path: &Path, text: &Option<String>) -> Result<Config> {
         .with_context(|| format!("无法解析 {}", path.display()))
 }
 
+#[cfg(feature = "settings")]
+pub fn save(path: &Path, original: &Option<String>, config: Config) -> Result<String> {
+    use std::io::Write;
+    use toml_edit::Value;
+
+    let mut doc = original
+        .as_deref()
+        .unwrap_or_default()
+        .parse::<DocumentMut>()?;
+    for (key, mut value) in [
+        ("height", Value::from(i64::from(config.height))),
+        ("active", Value::from(config.active.to_string())),
+        ("inactive", Value::from(config.inactive.to_string())),
+        ("interval_ms", Value::from(i64::from(config.interval_ms))),
+        (
+            "source",
+            Value::from(config.source.to_possible_value().unwrap().get_name()),
+        ),
+    ] {
+        if let Some(old) = doc.get(key).and_then(Item::as_value) {
+            *value.decor_mut() = old.decor().clone();
+        }
+        doc[key] = Item::Value(value);
+    }
+    let text = doc.to_string();
+    anyhow::ensure!(Config::parse(&text)? == config, "无法保存无效的设置");
+    // Atomically replace the target, keeping a dotfiles symlink intact.
+    let resolved;
+    let path = if path.is_symlink() {
+        resolved = fs::canonicalize(path)
+            .with_context(|| format!("无法解析符号链接 {}", path.display()))?;
+        &resolved
+    } else {
+        path
+    };
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(text.as_bytes())?;
+    tmp.as_file().sync_all()?;
+    anyhow::ensure!(
+        read_text(path)? == *original,
+        "文件已被修改，请重新加载后再保存"
+    );
+    tmp.persist(path)?;
+    Ok(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,5 +316,44 @@ mod tests {
         ] {
             assert!(Options::try_parse_from(["layer-edge", key, value]).is_err());
         }
+    }
+
+    #[cfg(feature = "settings")]
+    #[test]
+    fn saving_through_a_symlink_updates_the_target() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("config.toml");
+        let target = temp.path().join("dotfile");
+        fs::write(&target, "height = 7\n").unwrap();
+        std::os::unix::fs::symlink("dotfile", &file).unwrap();
+        let saved = save(&file, &read_text(&file).unwrap(), Config::default()).unwrap();
+        assert!(file.is_symlink());
+        assert_eq!(fs::read_to_string(&target).unwrap(), saved);
+    }
+
+    #[cfg(feature = "settings")]
+    #[test]
+    fn settings_are_saved_without_clobbering_edits_or_comments() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("nested/config.toml");
+        let original = read_text(&file).unwrap();
+        assert_eq!(original, None);
+        let mut config = Config::default();
+        let saved = save(&file, &original, config).unwrap();
+        assert_eq!(read_text(&file).unwrap(), Some(saved.clone()));
+        let external = "# custom colors\nactive = '#ff840000' # hidden\n";
+        fs::write(&file, external).unwrap();
+        assert!(save(&file, &Some(saved), config).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), external);
+        config.active = "#00BBCC00".parse().unwrap();
+        config.source = Source::Fcitx5Rime;
+        let saved = save(&file, &read_text(&file).unwrap(), config).unwrap();
+        assert!(saved.contains("# custom colors"));
+        assert!(saved.contains("# hidden"));
+        assert_eq!(Config::parse(&saved).unwrap(), config);
+        assert_eq!(
+            parse_file(&file, &read_text(&file).unwrap()).unwrap(),
+            config
+        );
     }
 }

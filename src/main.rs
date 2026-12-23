@@ -2,6 +2,8 @@ mod config;
 mod input;
 mod monitor;
 mod overlay;
+#[cfg(feature = "settings")]
+mod settings;
 
 use anyhow::Result;
 use clap::Parser;
@@ -10,6 +12,10 @@ use config::Options;
 fn main() -> Result<()> {
     let options = Options::parse();
     let path = options.path()?;
+    #[cfg(feature = "settings")]
+    if options.settings {
+        return settings::run(path);
+    }
     let text = config::read_text(&path)?;
     let config = options.apply(config::parse_file(&path, &text)?);
     if options.status {

@@ -4,9 +4,15 @@ version = "0.1.0"
 edition = "2024"
 description = "A click-through Wayland edge indicator for input method state"
 
+[features]
+default = ["settings"]
+settings = ["dep:cpui", "dep:tempfile"]
+
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+cpui = { version = "0.4.3", optional = true }
 dbus = "0.9"
 smithay-client-toolkit = { version = "0.20", default-features = false, features = ["calloop"] }
+tempfile = { version = "3", optional = true }
 toml_edit = "0.25"
