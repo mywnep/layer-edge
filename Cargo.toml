@@ -1,0 +1,11 @@
+[package]
+name = "layer-edge"
+version = "0.1.0"
+edition = "2024"
+description = "A click-through Wayland edge indicator for the Fcitx 5 activation state"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+dbus = "0.9"
+smithay-client-toolkit = { version = "0.20", default-features = false, features = ["calloop"] }
