@@ -32,7 +32,7 @@ use smithay_client_toolkit::{
 
 use crate::{
     config::{Color, Options},
-    fcitx,
+    monitor,
 };
 
 pub fn run(options: Options) -> Result<()> {
@@ -58,7 +58,7 @@ pub fn run(options: Options) -> Result<()> {
     WaylandSource::new(connection, queue)
         .insert(events.handle())
         .map_err(|e| e.error)?;
-    let states = fcitx::watch(Duration::from_millis(options.interval_ms));
+    let states = monitor::watch(options.source, Duration::from_millis(options.interval_ms));
     events
         .handle()
         .insert_source(states, move |event, _, app| match event {
@@ -70,7 +70,7 @@ pub fn run(options: Options) -> Result<()> {
     loop {
         events.dispatch(None, &mut app)?;
         let Some(color) = app.color else {
-            bail!("Fcitx5 状态监听线程已退出");
+            bail!("输入法状态监听线程已退出");
         };
         for strip in &mut app.strips {
             strip.draw(&mut pool, color)?;

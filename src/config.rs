@@ -2,10 +2,10 @@ use std::str::FromStr;
 
 use clap::Parser;
 
-use crate::fcitx::State;
+use crate::input::{Source, State};
 
 #[derive(Parser, Debug)]
-#[command(version, about = "在每块 Wayland 屏幕的顶边显示 Fcitx5 的启用状态")]
+#[command(version, about = "在每块 Wayland 屏幕的顶边显示输入法状态")]
 pub struct Options {
     /// 色条高度，单位为逻辑像素
     #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..=64))]
@@ -22,6 +22,10 @@ pub struct Options {
     /// 状态查询间隔，单位为毫秒
     #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u64).range(16..=60_000))]
     pub interval_ms: u64,
+
+    /// 输入法状态来源
+    #[arg(long, value_enum, default_value_t = Source::Fcitx5)]
+    pub source: Source,
 
     /// 只打印一次状态（0 关闭、1 停用、2 启用），无需 Wayland
     #[arg(long)]

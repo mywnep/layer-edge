@@ -1,5 +1,6 @@
 mod config;
-mod fcitx;
+mod input;
+mod monitor;
 mod overlay;
 
 use anyhow::Result;
@@ -9,7 +10,7 @@ use config::Options;
 fn main() -> Result<()> {
     let options = Options::parse();
     if options.status {
-        println!("{}", fcitx::Reader::default().read()? as i32);
+        println!("{}", input::Reader::default().read(options.source)? as i32);
         return Ok(());
     }
     overlay::run(options)
