@@ -15,16 +15,6 @@ layer-edge 是用 Rust 编写的 Wayland 输入法指示器。它在每块屏幕
 
 运行需要支持 [wlr-layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1) 的 Wayland 合成器（如 niri 或 Sway）、会话 D-Bus、Fcitx5 和 `libdbus-1`。
 
-### 使用 Distrobox 和 Podman
-
-在仓库根目录执行以下命令。首次创建容器时会下载 Fedora Toolbox 镜像并安装编译依赖。宿主机无需安装 Rust。
-
-```sh
-export DBX_CONTAINER_MANAGER=podman
-distrobox assemble create
-distrobox enter --no-tty layer-edge-dev -- cargo build --locked --release
-```
-
 ### 直接使用 Cargo
 
 如果本机已安装近期稳定版 Rust、Cargo、C 编译器、`pkg-config` 和 D-Bus 开发库，可直接构建。
@@ -35,7 +25,7 @@ cargo build --locked --release
 
 ### 启动
 
-构建完成后，在宿主机的 Wayland 会话中运行。按 `Ctrl+C` 退出。
+构建完成后，在 Wayland 会话中运行。按 `Ctrl+C` 退出。
 
 ```sh
 ./target/release/layer-edge
