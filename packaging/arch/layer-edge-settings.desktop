@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Layer Edge Settings
+Name[zh_CN]=Layer Edge 设置
+Comment=Adjust the colors, height and source of the input method indicator
+Comment[zh_CN]=调整输入法指示线的颜色、高度和状态来源
+Exec=layer-edge --settings
+Icon=preferences-desktop-keyboard
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=Input method;Fcitx5;IBus;Rime;Wayland;
+Keywords[zh_CN]=输入法;指示线;颜色;Fcitx5;IBus;Rime;Wayland;

@@ -2,7 +2,7 @@
 
 pkgname=layer-edge
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Wayland input method indicator along the top edge of each display'
 arch=('x86_64')
 url='https://github.com/mywnep/layer-edge'
@@ -20,8 +20,14 @@ options=('!debug')
 
 # Pin the source snapshot until the first release tag.
 _commit=3468a5a2dead959cba63ed361af7bc47572fa4e4
-source=("$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz")
-sha256sums=('e4f535a9a2782927c628066cc0de7162cdae6464291fbb901af601bf9a95ee02')
+source=(
+    "$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz"
+    'layer-edge-settings.desktop'
+)
+sha256sums=(
+    'e4f535a9a2782927c628066cc0de7162cdae6464291fbb901af601bf9a95ee02'
+    'fbeb85eaa1ce1ce3a8db304baf65e5fe76fbc43987ca8d3f559978d8aadf2bd0'
+)
 
 prepare() {
     cd "$pkgname-$_commit" || return 1
@@ -44,5 +50,6 @@ check() {
 package() {
     cd "$pkgname-$_commit" || return 1
     install -Dm755 "target/release/$pkgname" -t "$pkgdir/usr/bin"
+    install -Dm644 "$srcdir/layer-edge-settings.desktop" -t "$pkgdir/usr/share/applications"
     install -Dm644 config.example.toml -t "$pkgdir/usr/share/doc/$pkgname"
 }

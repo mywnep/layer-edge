@@ -27,6 +27,13 @@
             buildInputs = [ pkgs.dbus ];
             nativeCheckInputs = [ pkgs.dbus ];
 
+            postInstall = ''
+              desktop="$out/share/applications/layer-edge-settings.desktop"
+              install -Dm644 ${./packaging/arch/layer-edge-settings.desktop} "$desktop"
+              substituteInPlace "$desktop" \
+                --replace-fail 'Exec=layer-edge ' "Exec=$out/bin/layer-edge "
+            '';
+
             # CPUI resolves these shared libraries at runtime.
             postFixup = ''
               wrapProgram "$out/bin/layer-edge" \
