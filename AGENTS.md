@@ -2,7 +2,7 @@
 
 ## 目标与范围
 
-为 Linux Wayland 实现类似 [ShowyEdge](https://showyedge.pqrs.org/) 的输入法状态指示器。面向 niri 等支持 `zwlr_layer_shell_v1` 的合成器，让每块屏幕顶部的指示线在全屏时也可见。同类工具和安装方式见 [README](README.md)。
+为 Linux Wayland 实现类似 [ShowyEdge](https://showyedge.pqrs.org/) 的输入法状态指示器。面向 niri 等支持 `zwlr_layer_shell_v1` 的合成器，让每块屏幕顶部的指示线在全屏时也可见。修改使用说明时同步更新[英文 README](README.md) 和[中文 README](README.zh-CN.md)。
 
 默认跟随 Fcitx5 前端，可选读取 Rime 的 ASCII 模式或 IBus 全局引擎。所有来源都只读，不监听键盘，不主动启动输入法服务，不修改输入法配置。
 
