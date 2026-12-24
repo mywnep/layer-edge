@@ -1,0 +1,23 @@
+pkgbase = layer-edge
+	pkgdesc = Wayland input method indicator along the top edge of each display
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/mywnep/layer-edge
+	arch = x86_64
+	license = GPL-3.0-only
+	makedepends = cargo
+	depends = dbus
+	depends = fontconfig
+	depends = glibc
+	depends = libgcc
+	depends = libxkbcommon
+	depends = wayland
+	optdepends = fcitx5: default input method status source
+	optdepends = fcitx5-rime: detect ASCII mode in Rime
+	optdepends = ibus: use the IBus global engine as the status source
+	optdepends = wqy-microhei: Chinese glyphs for the settings window
+	options = !debug
+	source = layer-edge-3468a5a2dead959cba63ed361af7bc47572fa4e4.tar.gz::https://github.com/mywnep/layer-edge/archive/3468a5a2dead959cba63ed361af7bc47572fa4e4.tar.gz
+	sha256sums = e4f535a9a2782927c628066cc0de7162cdae6464291fbb901af601bf9a95ee02
+
+pkgname = layer-edge

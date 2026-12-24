@@ -33,3 +33,5 @@ cargo build --locked --release
 ```
 
 修改 flake 后，使用 `nix flake check --all-systems --no-build` 检查各架构定义，再使用 `nix build` 构建当前架构的包。
+
+Arch Linux 的配方放在 `packaging/arch/`。更新源码版本时同步核对提交号、`pkgver` 和源码归档的 SHA-256。修改配方后，在该目录运行 `makepkg --printsrcinfo > .SRCINFO` 更新元数据，再用 `makepkg --cleanbuild --check` 验证。
