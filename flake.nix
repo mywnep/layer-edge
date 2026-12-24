@@ -37,6 +37,7 @@
 
             meta = {
               inherit (manifest) description;
+              license = lib.licenses.gpl3Only;
               mainProgram = "layer-edge";
               platforms = lib.platforms.linux;
             };
